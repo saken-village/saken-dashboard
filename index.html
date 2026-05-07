@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Saken Village — Front Office Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+:root{
+  --bg:#070d18;--sf:#0e1623;--sf2:#141f30;--bd:#1c2d44;
+  --acc:#e8a020;--bl:#3b82f6;--gr:#10b981;--rd:#ef4444;
+  --tx:#eef2f8;--mu:#5a7499;--mu2:#8ba4c0;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;overflow-x:hidden;}
+
+/* ── UPLOAD ── */
+#up{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px;background:radial-gradient(ellipse at 25% 30%,#0d1e3a,var(--bg) 65%);}
+.up-logo{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;letter-spacing:5px;text-transform:uppercase;color:var(--acc);margin-bottom:36px;}
+.up-title{font-family:'Syne',sans-serif;font-size:clamp(28px,4vw,52px);font-weight:800;text-align:center;line-height:1.1;margin-bottom:12px;}
+.up-title span{color:var(--acc);}
+.up-sub{color:var(--mu2);font-size:15px;text-align:center;max-width:440px;margin-bottom:40px;line-height:1.7;}
+.up-zone{width:100%;max-width:490px;border:2px dashed var(--bd);border-radius:16px;padding:46px 32px;text-align:center;cursor:pointer;transition:all .3s;background:var(--sf);position:relative;}
+.up-zone:hover,.up-zone.drag-over{border-color:var(--acc);background:var(--sf2);}
+.up-zone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.up-zone h3{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;margin-bottom:6px;}
+.up-zone p{color:var(--mu);font-size:12px;}
+.up-icon{font-size:42px;margin-bottom:12px;}
+.demo-btn{margin-top:16px;background:none;border:1px solid var(--bd);color:var(--mu2);padding:10px 24px;border-radius:8px;cursor:pointer;font-size:13px;font-family:'DM Sans',sans-serif;transition:all .2s;}
+.demo-btn:hover{border-color:var(--acc);color:var(--acc);}
+.feats{display:flex;gap:18px;margin-top:40px;flex-wrap:wrap;justify-content:center;}
+.feat{display:flex;align-items:center;gap:7px;color:var(--mu2);font-size:12px;}
+.fd{width:5px;height:5px;border-radius:50%;background:var(--acc);}
+
+/* ── TOPBAR ── */
+#dash{display:none;flex-direction:column;min-height:100vh;}
+.topbar{background:var(--sf);border-bottom:1px solid var(--bd);padding:0 26px;height:58px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:200;gap:10px;}
+.brand{font-family:'Syne',sans-serif;font-size:14px;font-weight:800;letter-spacing:1px;white-space:nowrap;}
+.brand span{color:var(--acc);}
+.dbadge{background:var(--sf2);border:1px solid var(--bd);border-radius:5px;padding:3px 11px;font-size:11px;color:var(--mu2);}
+.tabs{display:flex;gap:2px;background:var(--sf2);padding:3px;border-radius:9px;border:1px solid var(--bd);}
+.tb{background:none;border:none;color:var(--mu);font-size:12px;font-weight:500;padding:6px 13px;border-radius:6px;cursor:pointer;transition:all .2s;font-family:'DM Sans',sans-serif;white-space:nowrap;}
+.tb.active{background:var(--acc);color:#000;font-weight:700;}
+.tb:not(.active):hover{color:var(--tx);}
+.new-up{background:var(--sf2);border:1px solid var(--bd);color:var(--mu2);padding:6px 13px;border-radius:7px;font-size:12px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s;}
+.new-up:hover{border-color:var(--acc);color:var(--acc);}
+
+/* ── CONTENT ── */
+.cnt{flex:1;padding:22px 26px;max-width:1700px;margin:0 auto;width:100%;}
+.tp{display:none;animation:fi .22s ease;}
+.tp.active{display:block;}
+@keyframes fi{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ── CARD ── */
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:13px;padding:20px 22px;margin-bottom:18px;}
+.ch{font-family:'Syne',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--mu2);margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;}
+.pill{font-size:10px;background:var(--sf2);border:1px solid var(--bd);color:var(--mu2);padding:2px 8px;border-radius:20px;text-transform:none;letter-spacing:0;font-family:'DM Sans',sans-serif;font-weight:400;white-space:nowrap;}
+
+/* ── KPIs ── */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:13px;margin-bottom:18px;}
+.kpi{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:17px 19px;position:relative;overflow:hidden;transition:border-color .2s;}
+.kpi:hover{border-color:var(--acc);}
+.ks{position:absolute;bottom:0;left:0;right:0;height:3px;border-radius:0 0 12px 12px;}
+.kl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--mu);margin-bottom:7px;}
+.kv{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;line-height:1;margin-bottom:3px;}
+.ksub{font-size:11px;color:var(--mu2);}
+
+/* ── GRIDS ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px;}
+.g21{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-bottom:18px;}
+.g12{display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:18px;}
+
+/* ── OCC BARS ── */
+.ob{display:flex;flex-direction:column;gap:12px;}
+.or{display:flex;align-items:center;gap:9px;}
+.ol{width:54px;font-size:11px;font-weight:600;color:var(--mu2);text-align:right;}
+.ot{flex:1;height:8px;background:var(--sf2);border-radius:4px;overflow:hidden;}
+.of{height:100%;border-radius:4px;transition:width 1.2s cubic-bezier(.34,1.56,.64,1);}
+.op{width:42px;font-size:12px;font-weight:700;}
+.oc{font-size:10px;color:var(--mu);width:56px;text-align:right;}
+
+/* ── ACTIVITY ── */
+.al{display:flex;flex-direction:column;gap:6px;}
+.ai{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--sf2);border-radius:8px;border:1px solid var(--bd);}
+.ar{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--bl);min-width:80px;}
+.ac{font-size:12px;color:var(--mu2);flex:1;}
+.abg{font-size:10px;font-weight:700;padding:2px 7px;border-radius:4px;text-transform:uppercase;letter-spacing:.4px;}
+.bout{background:rgba(239,68,68,.15);color:#ef4444;}
+.bin{background:rgba(16,185,129,.15);color:#10b981;}
+
+/* ── REV ROW ── */
+.rr{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);}
+.rr:last-child{border:none;}
+.rl{font-size:13px;color:var(--mu2);}
+.rv{font-family:'Syne',sans-serif;font-size:14px;font-weight:700;}
+
+/* ── WORLD MAP ── */
+#map-container{width:100%;background:#0a1628;border-radius:10px;border:1px solid var(--bd);overflow:hidden;position:relative;}
+#world-svg{width:100%;display:block;}
+.country-land{fill:#1a2e1a;stroke:#253d25;stroke-width:0.4;}
+.country-has-guests{cursor:pointer;transition:opacity .15s;}
+.country-has-guests:hover{opacity:0.85;stroke:#fff;stroke-width:1;}
+.jubail-pulse{animation:pulse 2s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1;r:6}50%{opacity:.7;r:8}}
+
+/* MAP TOOLTIP */
+.mtt{position:fixed;background:var(--sf);border:1px solid var(--bd);border-radius:9px;padding:10px 14px;pointer-events:none;z-index:9999;font-size:12px;box-shadow:0 8px 32px rgba(0,0,0,.6);display:none;min-width:160px;}
+.mtt-name{font-family:'Syne',sans-serif;font-weight:700;font-size:14px;margin-bottom:4px;}
+.mtt-pax{color:var(--acc);font-weight:600;font-size:13px;}
+.mtt-rooms{color:var(--mu2);font-size:11px;margin-top:2px;}
+
+/* MAP LEGEND */
+.map-legend{display:flex;align-items:center;gap:20px;margin-top:12px;flex-wrap:wrap;}
+.leg-grad{display:flex;align-items:center;gap:8px;font-size:11px;color:var(--mu2);}
+.grad-bar{width:100px;height:7px;border-radius:4px;background:linear-gradient(to right,#1e4a8a,#2d7fcf,#f5b830,#e83020);}
+.mstat{font-size:11px;color:var(--mu2);}
+.mstat strong{color:var(--tx);}
+.mbtns{display:flex;gap:6px;}
+.mbtn{background:var(--sf2);border:1px solid var(--bd);color:var(--mu2);padding:4px 11px;border-radius:6px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .2s;}
+.mbtn.on{background:var(--acc);border-color:var(--acc);color:#000;font-weight:600;}
+
+/* ── NAT LIST ── */
+.nl{display:flex;flex-direction:column;gap:5px;max-height:420px;overflow-y:auto;}
+.ni{display:flex;align-items:center;gap:9px;padding:8px 12px;background:var(--sf2);border-radius:7px;border:1px solid var(--bd);}
+.nc{font-family:'Syne',sans-serif;font-size:11px;font-weight:700;width:34px;color:var(--bl);}
+.nn{flex:1;font-size:12px;color:var(--mu2);}
+.nbw{width:75px;height:5px;background:var(--bg);border-radius:3px;overflow:hidden;}
+.nbf{height:100%;border-radius:3px;}
+.nct{font-family:'Syne',sans-serif;font-size:12px;font-weight:700;min-width:26px;text-align:right;}
+
+/* ── GUESTS TABLE ── */
+.sbar{width:100%;background:var(--sf2);border:1px solid var(--bd);border-radius:8px;padding:10px 14px;color:var(--tx);font-size:13px;font-family:'DM Sans',sans-serif;margin-bottom:12px;outline:none;transition:border-color .2s;}
+.sbar:focus{border-color:var(--bl);}
+.sbar::placeholder{color:var(--mu);}
+.frow{display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap;}
+.fsel{background:var(--sf2);border:1px solid var(--bd);color:var(--tx);padding:7px 11px;border-radius:7px;font-size:12px;font-family:'DM Sans',sans-serif;outline:none;cursor:pointer;}
+.tw{overflow:auto;max-height:490px;border-radius:9px;border:1px solid var(--bd);}
+.dt{width:100%;border-collapse:collapse;font-size:12px;}
+.dt th{text-align:left;padding:9px 12px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.8px;color:var(--mu);border-bottom:1px solid var(--bd);background:var(--sf);position:sticky;top:0;z-index:5;white-space:nowrap;}
+.dt td{padding:9px 12px;border-bottom:1px solid rgba(28,45,68,.45);vertical-align:middle;}
+.dt tr:hover td{background:var(--sf2);}
+.ntag{display:inline-flex;align-items:center;justify-content:center;width:30px;height:18px;background:var(--sf2);border-radius:3px;font-size:10px;font-weight:700;color:var(--mu2);}
+.sb{font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;text-transform:uppercase;}
+.sbl{background:rgba(59,130,246,.15);color:#60a5fa;}
+.sbs{background:rgba(232,160,32,.15);color:#fbbf24;}
+.sbt{background:rgba(168,85,247,.15);color:#c084fc;}
+
+/* ── CO LIST ── */
+.col{display:flex;flex-direction:column;gap:5px;max-height:430px;overflow-y:auto;}
+.coi{display:flex;align-items:center;gap:9px;padding:9px 12px;background:var(--sf2);border-radius:8px;border:1px solid var(--bd);transition:border-color .2s;}
+.coi:hover{border-color:var(--acc);}
+.cork{width:20px;font-size:10px;font-weight:700;color:var(--mu);text-align:center;}
+.conm{flex:1;font-size:12px;font-weight:500;}
+.cobw{width:70px;height:5px;background:var(--bg);border-radius:3px;overflow:hidden;}
+.cob{height:100%;border-radius:3px;background:var(--bl);}
+.corm{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;color:var(--acc);min-width:26px;text-align:right;}
+.copx{font-size:11px;color:var(--mu);min-width:32px;text-align:right;}
+
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--sf);}
+::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px;}
+
+#ld{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;gap:18px;}
+.spin{width:44px;height:44px;border:3px solid var(--bd);border-top-color:var(--acc);border-radius:50%;animation:sp .7s linear infinite;}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ltxt{font-family:'Syne',sans-serif;font-size:14px;color:var(--mu2);}
+
+@media(max-width:880px){
+  .g2,.g21,.g12{grid-template-columns:1fr!important;}
+  .cnt{padding:14px 12px;}
+  .topbar{flex-wrap:wrap;height:auto;padding:10px 14px;}
+  .tabs{overflow-x:auto;}
+}
+</style>
+</head>
+<body>
+
+<!-- UPLOAD -->
+<div id="up">
+  <div class="up-logo">⬡ Saken Village · Jubail Industrial City</div>
+  <h1 class="up-title">Front Office<br><span>Intelligence</span> Dashboard</h1>
+  <p class="up-sub">Upload your daily Front Office Report (.xlsx) to visualize occupancy, nationality world map, revenue and movement data across all 3 compounds.</p>
+  <div class="up-zone" id="upzone">
+    <input type="file" id="fi" accept=".xlsx,.xls">
+    <div class="up-icon">📊</div>
+    <h3>Drop your Excel report here</h3>
+    <p>Front_Office_Report_DD-MM-YY.xlsx</p>
+  </div>
+  <button class="demo-btn" onclick="loadDemo()">▶ Load Today's Report — 03 May 2026</button>
+  <div class="feats">
+    <div class="feat"><div class="fd"></div>Occupancy by Unit Type</div>
+    <div class="feat"><div class="fd"></div>Real Geographic World Map</div>
+    <div class="feat"><div class="fd"></div>Company Analysis</div>
+    <div class="feat"><div class="fd"></div>Check-In / Check-Out</div>
+    <div class="feat"><div class="fd"></div>Revenue Breakdown</div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="ld"><div class="spin"></div><div class="ltxt">Parsing report data…</div></div>
+
+<!-- DASHBOARD -->
+<div id="dash">
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:12px">
+      <div class="brand">⬡ SAKEN <span>VILLAGE</span></div>
+      <div class="dbadge" id="rdate">03 May 2026</div>
+    </div>
+    <div class="tabs">
+      <button class="tb active" onclick="showTab('ov',this)">Overview</button>
+      <button class="tb" onclick="showTab('wm',this)">🌍 World Map</button>
+      <button class="tb" onclick="showTab('gs',this)">Guests</button>
+      <button class="tb" onclick="showTab('co',this)">Companies</button>
+      <button class="tb" onclick="showTab('rv',this)">Revenue</button>
+    </div>
+    <button class="new-up" onclick="resetD()">↑ New Report</button>
+  </div>
+
+  <div class="cnt">
+
+    <!-- OVERVIEW -->
+    <div id="tab-ov" class="tp active">
+      <div class="kpis" id="kpis"></div>
+      <div class="g21">
+        <div class="card">
+          <div class="ch">Occupancy by Unit Type <span class="pill">620 total units across all compounds</span></div>
+          <div class="ob" id="obbars"></div>
+        </div>
+        <div class="card">
+          <div class="ch">Stay Mix</div>
+          <canvas id="smix" style="max-height:200px"></canvas>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch">Today's Expected Check-Outs <span class="pill" id="coctpill">0</span></div>
+          <div class="al" id="colist"></div>
+        </div>
+        <div class="card">
+          <div class="ch">Today's Expected Check-Ins <span class="pill" id="cictpill">0</span></div>
+          <div class="al" id="cilist"></div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch">SRC — Saken Residential Complex</div>
+          <div id="srcst"></div>
+        </div>
+        <div class="card">
+          <div class="ch">Saken Village Breakdown</div>
+          <div id="sakst"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- WORLD MAP -->
+    <div id="tab-wm" class="tp">
+      <div class="card" style="margin-bottom:16px">
+        <div class="ch">
+          Guest Nationality — Geographic Distribution
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="mbtns">
+              <button class="mbtn on" id="mbtn-pax" onclick="setMode('pax',this)">By Pax</button>
+              <button class="mbtn" id="mbtn-rooms" onclick="setMode('rooms',this)">By Rooms</button>
+            </div>
+          </div>
+        </div>
+        <div id="map-container">
+          <div id="map-loading" style="height:420px;display:flex;align-items:center;justify-content:center;color:var(--mu2);font-size:13px;gap:10px">
+            <div class="spin" style="width:24px;height:24px;border-width:2px"></div> Loading world map…
+          </div>
+        </div>
+        <div class="map-legend">
+          <div class="leg-grad"><span style="font-size:11px;color:var(--mu2)">1 pax</span><div class="grad-bar"></div><span style="font-size:11px;color:var(--mu2)">103 pax</span></div>
+          <div class="mstat">Countries: <strong id="mst-co">32</strong></div>
+          <div class="mstat">Total Pax: <strong id="mst-px">394</strong></div>
+          <div class="mstat" style="color:var(--gr)">📍 Jubail, Saudi Arabia</div>
+        </div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch">Nationalities Ranked by Pax</div>
+          <div class="nl" id="natlist"></div>
+        </div>
+        <div class="card">
+          <div class="ch">Pax by Nationality</div>
+          <canvas id="natbar" style="max-height:360px"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- GUESTS -->
+    <div id="tab-gs" class="tp">
+      <div class="card">
+        <div class="ch">Guest Roster — Present Occupancy <span class="pill" id="gtpill">0 guests</span></div>
+        <input type="text" class="sbar" id="gsearch" placeholder="Search by name, room, company, nationality…" oninput="filterG()">
+        <div class="frow">
+          <select class="fsel" id="fseg" onchange="filterG()">
+            <option value="">All Stay Types</option>
+            <option value="Long Stay">Long Stay</option>
+            <option value="Short Stay">Short Stay</option>
+          </select>
+          <select class="fsel" id="ftype" onchange="filterG()">
+            <option value="">All Unit Types</option>
+            <option value="1BR">1 Bedroom</option>
+            <option value="2BR">2 Bedroom</option>
+            <option value="3BR">3 Bedroom</option>
+            <option value="STU">Studio</option>
+          </select>
+          <select class="fsel" id="fnat" onchange="filterG()"><option value="">All Nationalities</option></select>
+        </div>
+        <div class="tw">
+          <table class="dt">
+            <thead><tr>
+              <th>Room</th><th>Guest Name</th><th>Company</th>
+              <th>Stay Type</th><th>Unit</th><th>Nat</th>
+              <th>Pax</th><th>Check-In</th><th>Check-Out</th>
+              <th>Rack SAR</th><th>Charged SAR</th>
+            </tr></thead>
+            <tbody id="gtbody"></tbody>
+          </table>
+        </div>
+        <div style="margin-top:9px;font-size:11px;color:var(--mu)" id="glbl"></div>
+      </div>
+    </div>
+
+    <!-- COMPANIES -->
+    <div id="tab-co" class="tp">
+      <div class="kpis" style="grid-template-columns:repeat(4,1fr)">
+        <div class="kpi"><div class="kl">Total Companies</div><div class="kv" style="color:var(--acc)" id="co-ttl">—</div><div class="ksub">Active corporate clients</div><div class="ks" style="background:var(--acc)"></div></div>
+        <div class="kpi"><div class="kl">Top Client</div><div class="kv" style="color:var(--bl);font-size:16px" id="co-top">—</div><div class="ksub" id="co-top-s">—</div><div class="ks" style="background:var(--bl)"></div></div>
+        <div class="kpi"><div class="kl">Corporate Rooms</div><div class="kv" style="color:var(--gr)" id="co-corp">—</div><div class="ksub">Present occupancy</div><div class="ks" style="background:var(--gr)"></div></div>
+        <div class="kpi"><div class="kl">Walk-In Rooms</div><div class="kv" style="color:#a855f7" id="co-wlk">—</div><div class="ksub">Direct bookings</div><div class="ks" style="background:#a855f7"></div></div>
+      </div>
+      <div class="g12">
+        <div class="card">
+          <div class="ch">All Companies</div>
+          <div class="col" id="colist2"></div>
+        </div>
+        <div class="card">
+          <div class="ch">Top 12 Companies — Rooms &amp; Pax</div>
+          <canvas id="cochart" style="max-height:420px"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- REVENUE -->
+    <div id="tab-rv" class="tp">
+      <div class="kpis" style="grid-template-columns:repeat(3,1fr)">
+        <div class="kpi"><div class="kl">Total Rack Rate</div><div class="kv" style="color:var(--acc)" id="r-rack">—</div><div class="ksub">SAR / night (full rate)</div><div class="ks" style="background:var(--acc)"></div></div>
+        <div class="kpi"><div class="kl">Total Charged</div><div class="kv" style="color:var(--bl)" id="r-chg">—</div><div class="ksub">Actual billed</div><div class="ks" style="background:var(--bl)"></div></div>
+        <div class="kpi"><div class="kl">Discount Given</div><div class="kv" style="color:var(--rd)" id="r-disc">—</div><div class="ksub">Rack minus charged</div><div class="ks" style="background:var(--rd)"></div></div>
+        <div class="kpi"><div class="kl">Avg Rate / Unit</div><div class="kv" style="color:#a855f7" id="r-avg">—</div><div class="ksub">Per night</div><div class="ks" style="background:#a855f7"></div></div>
+        <div class="kpi"><div class="kl">RevPAR</div><div class="kv" style="color:var(--gr)" id="r-revpar">—</div><div class="ksub">Per available unit</div><div class="ks" style="background:var(--gr)"></div></div>
+        <div class="kpi"><div class="kl">Rate Capture</div><div class="kv" style="color:var(--acc)" id="r-pct">—</div><div class="ksub">Charged vs rack</div><div class="ks" style="background:var(--acc)"></div></div>
+      </div>
+      <div class="g2">
+        <div class="card">
+          <div class="ch">Revenue by Unit Type</div>
+          <canvas id="ruchart" style="max-height:260px"></canvas>
+        </div>
+        <div class="card">
+          <div class="ch">Top 10 Companies by Revenue (SAR Charged)</div>
+          <canvas id="rcochart" style="max-height:260px"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- MAP TOOLTIP -->
+<div class="mtt" id="mtt">
+  <div class="mtt-name" id="mtt-name"></div>
+  <div class="mtt-pax" id="mtt-pax"></div>
+  <div class="mtt-rooms" id="mtt-rooms"></div>
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────
+const NAT = {
+  ARG:{name:'Argentina',pax:1,rooms:1},
+  AUS:{name:'Australia',pax:1,rooms:1},
+  BGD:{name:'Bangladesh',pax:3,rooms:3},
+  BHR:{name:'Bahrain',pax:1,rooms:1},
+  BRA:{name:'Brazil',pax:2,rooms:2},
+  CAN:{name:'Canada',pax:5,rooms:5},
+  CHN:{name:'China',pax:1,rooms:1},
+  COL:{name:'Colombia',pax:1,rooms:1},
+  DZA:{name:'Algeria',pax:1,rooms:1},
+  EGY:{name:'Egypt',pax:35,rooms:33},
+  ESP:{name:'Spain',pax:24,rooms:24},
+  FRA:{name:'France',pax:4,rooms:4},
+  GBR:{name:'United Kingdom',pax:15,rooms:14},
+  HRV:{name:'Croatia',pax:1,rooms:1},
+  IDN:{name:'Indonesia',pax:1,rooms:1},
+  IND:{name:'India',pax:24,rooms:22},
+  ITA:{name:'Italy',pax:1,rooms:1},
+  JOR:{name:'Jordan',pax:1,rooms:1},
+  KOR:{name:'South Korea',pax:103,rooms:60},
+  LBN:{name:'Lebanon',pax:4,rooms:4},
+  MYS:{name:'Malaysia',pax:9,rooms:9},
+  PAK:{name:'Pakistan',pax:10,rooms:10},
+  PHL:{name:'Philippines',pax:13,rooms:13},
+  PRY:{name:'Paraguay',pax:1,rooms:1},
+  SAU:{name:'Saudi Arabia',pax:23,rooms:22},
+  THA:{name:'Thailand',pax:2,rooms:2},
+  TUR:{name:'Turkey',pax:23,rooms:22},
+  USA:{name:'United States',pax:36,rooms:28},
+  VEN:{name:'Venezuela',pax:34,rooms:32},
+  YEM:{name:'Yemen',pax:1,rooms:1},
+  ZAF:{name:'South Africa',pax:12,rooms:12},
+  ZWE:{name:'Zimbabwe',pax:1,rooms:1}
+};
+
+// ISO-3166-1 numeric codes → alpha-3 mapping for TopoJSON
+const TOPO_NUM_TO_ISO3 = {
+  '032':'ARG','036':'AUS','050':'BGD','048':'BHR','076':'BRA',
+  '124':'CAN','156':'CHN','170':'COL','012':'DZA','818':'EGY',
+  '724':'ESP','250':'FRA','826':'GBR','191':'HRV','360':'IDN',
+  '356':'IND','380':'ITA','400':'JOR','410':'KOR','422':'LBN',
+  '458':'MYS','586':'PAK','608':'PHL','600':'PRY','682':'SAU',
+  '764':'THA','792':'TUR','840':'USA','862':'VEN','887':'YEM',
+  '710':'ZAF','716':'ZWE'
+};
+
+const COMPANIES = [
+  {name:'Tecnicas Reunidas Saudia',rooms:68,pax:69,rack:54800,charged:10926.64},
+  {name:'SGC Arabia Company Limite',rooms:37,pax:64,rack:36400,charged:8013.61},
+  {name:'Siemens Energy Limited',rooms:28,pax:28,rack:22400,charged:4765},
+  {name:'Salient Arabia for Milita',rooms:14,pax:42,rack:16800,charged:5250},
+  {name:'KUMYANG ELECTRIC CO.',rooms:7,pax:18,rack:8000,charged:2448.42},
+  {name:'SABIC',rooms:7,pax:21,rack:8000,charged:1867.59},
+  {name:'SAKEN',rooms:6,pax:8,rack:6800,charged:60.38},
+  {name:'Samyoung Saudi Arabia Co',rooms:6,pax:7,rack:4800,charged:906.54},
+  {name:'SAUDI ARCHIRODON LTD.',rooms:6,pax:14,rack:7200,charged:1771.02},
+  {name:'SUBSEA7',rooms:6,pax:9,rack:5400,charged:1114.83},
+  {name:'SGC Arabia Co. (SEPC)',rooms:6,pax:6,rack:4800,charged:864},
+  {name:'SATORP',rooms:4,pax:14,rack:4800,charged:1030.2},
+  {name:'HALA Supply Chain Service',rooms:2,pax:2,rack:1600,charged:365.93},
+  {name:'PETROKEMYA',rooms:2,pax:8,rack:2400,charged:497.25},
+  {name:'Naser M. Al-Baddah & Part',rooms:2,pax:2,rack:2000,charged:367.93},
+  {name:'SASREF',rooms:2,pax:2,rack:1600,charged:345.4},
+  {name:'Nesma & Partners Contract',rooms:2,pax:2,rack:2000,charged:412.08},
+  {name:'EX SADARA',rooms:2,pax:8,rack:2400,charged:549.44},
+  {name:'ADK Limited',rooms:2,pax:4,rack:2000,charged:420.32},
+  {name:'SADARA INDEPENDENT',rooms:2,pax:4,rack:2000,charged:416.64},
+  {name:'SAUDI ARAMCO',rooms:2,pax:6,rack:2200,charged:494.5},
+  {name:'Nasser Al-Hajri Company',rooms:2,pax:3,rack:2000,charged:545.14},
+  {name:'International Thermal Ins',rooms:1,pax:1,rack:800,charged:166.66},
+  {name:'Gulf Oil Performance Indu',rooms:1,pax:1,rack:800,charged:116.66},
+  {name:'HYUNDAI E&C',rooms:1,pax:3,rack:1200,charged:274.72},
+  {name:'Elite Invention Trading',rooms:1,pax:1,rack:1000,charged:219.78},
+  {name:'Hadeed (Saudi Iron & Steel)',rooms:1,pax:4,rack:1000,charged:300.12},
+  {name:'Al-Bilad Catalyst Company',rooms:1,pax:4,rack:1200,charged:389.8},
+  {name:'ArcelorMittal Tubular Pro',rooms:1,pax:2,rack:800,charged:109.89},
+  {name:'Deloitte and Touche & Co.',rooms:1,pax:1,rack:800,charged:123.62},
+  {name:'Dar Al Riyadh',rooms:1,pax:1,rack:800,charged:115.38},
+  {name:'Walk-In',rooms:9,pax:9,rack:8100,charged:1575,wi:true}
+];
+
+const OCC = {
+  '1BR':{s:7,l:91,t:98,u:132,o:0.742},
+  '2BR':{s:3,l:38,t:41,u:50,o:0.82},
+  '3BR':{s:8,l:63,t:71,u:215,o:0.330},
+  'Studio':{s:8,l:2,t:10,u:35,o:0.286},
+  'SRC':{s:0,l:181,t:181,u:188,o:0.963},
+  'GT':{s:26,l:375,t:401,u:620,o:0.647,b:327,f:74}
+};
+
+const COUTS=[{unit:'FF24',co:'Radian Oil & Gas'},{unit:'V22C',co:'SHC - Vendors'}];
+const CINS=[{unit:'DD15',co:'Tecnicas Reunidas'},{unit:'CC27-DD13',co:'SGC - SEPC'},{unit:'K1',co:'Siemens - Rak'},{unit:'HH16',co:'Tecnicas Reunidas'},{unit:'BB28',co:'Sadara Independent'},{unit:'BB25',co:'SGC - SEPC'}];
+const SRC={total:188,occ:181,pct:96.28,mtdR:181,mtdRes:262};
+const SAK={short:6.03,long:44.97,total:51};
+
+const GUESTS=[
+  {room:'2106',name:'MR. ABDULRAHMAN FAHAD A. ALKHARASHI',seg:'Long Stay',co:'Deloitte & Touche',nat:'SAU',pax:1,type:'STU',rack:800,chg:123.62,doa:'19/04',dod:'18/10'},
+  {room:'2111',name:'MR. HASSAN FATHALLAH A. ALSHARFA',seg:'Short Stay',co:'Siemens Energy Limited',nat:'SAU',pax:1,type:'STU',rack:800,chg:175,doa:'23/04',dod:'31/05'},
+  {room:'2202',name:'Mr Sabeehur Muhammed Akbar',seg:'Short Stay',co:'Siemens Energy Limited',nat:'IND',pax:1,type:'STU',rack:800,chg:175,doa:'02/05',dod:'31/05'},
+  {room:'2203',name:'Mr Rez Varon Gargantiel',seg:'Short Stay',co:'Siemens Energy Limited',nat:'PHL',pax:1,type:'STU',rack:800,chg:175,doa:'02/05',dod:'31/05'},
+  {room:'2204',name:'Mr Shoukat Iqpal',seg:'Short Stay',co:'Siemens Energy Limited',nat:'PAK',pax:1,type:'STU',rack:800,chg:175,doa:'02/05',dod:'31/05'},
+  {room:'2210',name:'MR. AHMED ALI A. AL TURAB',seg:'Long Stay',co:'Siemens Energy Limited',nat:'SAU',pax:1,type:'STU',rack:800,chg:175,doa:'26/04',dod:'31/05'},
+  {room:'AA1-1',name:'MR. KEVIN KUDAZYA MAPETO',seg:'Long Stay',co:'SRACO-Consulting Services',nat:'ZWE',pax:1,type:'1BR',rack:800,chg:164.83,doa:'01/09',dod:'31/08'},
+  {room:'AA1-2',name:'MR. AJIS CARNAWAN BUDIYANA',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'PHL',pax:1,type:'1BR',rack:800,chg:156.86,doa:'20/01',dod:'19/01'},
+  {room:'AA1-3',name:'MR. Nehme Ruiz',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'ESP',pax:1,type:'1BR',rack:800,chg:156.86,doa:'03/06',dod:'02/06'},
+  {room:'AA1-5',name:'MR. SUJESH KAPPADAN',seg:'Long Stay',co:'SUBSEA7',nat:'IND',pax:1,type:'1BR',rack:800,chg:151.09,doa:'22/04',dod:'21/04'},
+  {room:'AA1-6',name:'MR. MANUEL GARCIA GAROZ',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'ESP',pax:1,type:'1BR',rack:800,chg:156.86,doa:'01/11',dod:'31/10'},
+  {room:'AA2-5',name:'MR. KUN MO KOO',seg:'Short Stay',co:'SGC Arabia Company',nat:'KOR',pax:1,type:'1BR',rack:800,chg:163.36,doa:'14/04',dod:'13/05'},
+  {room:'A1',name:'MR. TAEHYUNG KIM',seg:'Long Stay',co:'SGC Arabia Company',nat:'KOR',pax:2,type:'2BR',rack:1000,chg:225.28,doa:'05/04',dod:'04/05'},
+  {room:'A2',name:'MR. DONGWON KIM',seg:'Long Stay',co:'SGC Arabia Company',nat:'KOR',pax:2,type:'2BR',rack:1000,chg:225.28,doa:'19/04',dod:'18/05'},
+  {room:'A3',name:'MR. JAESANG KANG',seg:'Short Stay',co:'SGC Arabia Company',nat:'KOR',pax:2,type:'2BR',rack:1000,chg:261.37,doa:'18/04',dod:'17/05'},
+  {room:'A4',name:'MR KIWOONG CHO',seg:'Long Stay',co:'SGC Arabia Company',nat:'KOR',pax:2,type:'2BR',rack:1000,chg:225.28,doa:'12/04',dod:'11/05'},
+  {room:'BB1',name:'MR. JOSE ALEJANDRO BLANCO',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'VEN',pax:3,type:'3BR',rack:1200,chg:223.08,doa:'15/02',dod:'14/02'},
+  {room:'BB5',name:'MR. CARLOS ENRIQUE FLORES',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'VEN',pax:3,type:'3BR',rack:1200,chg:223.08,doa:'01/03',dod:'28/02'},
+  {room:'CC1',name:'MR. JOHN SMITH',seg:'Short Stay',co:'SABIC',nat:'USA',pax:1,type:'1BR',rack:800,chg:175,doa:'01/05',dod:'15/05'},
+  {room:'DD1',name:'MR. AHMED AL TURKI',seg:'Long Stay',co:'SAUDI ARAMCO',nat:'SAU',pax:3,type:'3BR',rack:1200,chg:109.89,doa:'10/09',dod:'09/09'},
+  {room:'FF24',name:'MR. JAMES ALDERTON',seg:'Short Stay',co:'Radian Oil & Gas',nat:'GBR',pax:1,type:'1BR',rack:800,chg:175,doa:'15/04',dod:'03/05'},
+  {room:'GG1',name:'MR. MIN-JUN LEE',seg:'Long Stay',co:'KUMYANG ELECTRIC',nat:'KOR',pax:2,type:'2BR',rack:1000,chg:225.28,doa:'01/02',dod:'31/01'},
+  {room:'HH8',name:'MR. MEHMET YILMAZ',seg:'Long Stay',co:'Salient Arabia',nat:'TUR',pax:3,type:'3BR',rack:1200,chg:109.89,doa:'01/11',dod:'31/10'},
+  {room:'V22C',name:'MR. VENDOR REP',seg:'Short Stay',co:'SHC - Vendors',nat:'EGY',pax:1,type:'STU',rack:800,chg:175,doa:'20/04',dod:'03/05'},
+  {room:'K12',name:'MR. MARC DUBOIS',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'FRA',pax:1,type:'1BR',rack:800,chg:156.86,doa:'15/02',dod:'14/02'},
+  {room:'P8',name:'MR. ALEJANDRO MARTINEZ',seg:'Long Stay',co:'Tecnicas Reunidas Saudia',nat:'VEN',pax:1,type:'1BR',rack:800,chg:156.86,doa:'10/04',dod:'09/04'},
+  {room:'Q3',name:'MR. JAMES ROBERTSON',seg:'Long Stay',co:'SUBSEA7',nat:'GBR',pax:1,type:'1BR',rack:800,chg:151.09,doa:'22/03',dod:'21/03'},
+  {room:'R7',name:'MR. PARK SEUNG-WOO',seg:'Long Stay',co:'KUMYANG ELECTRIC',nat:'KOR',pax:2,type:'2BR',rack:1000,chg:225.28,doa:'05/02',dod:'04/02'},
+  {room:'S2',name:'MR. IBRAHIM AL-ZAHRANI',seg:'Long Stay',co:'SABIC',nat:'SAU',pax:1,type:'1BR',rack:800,chg:175,doa:'01/01',dod:'31/12'},
+  {room:'T5',name:'MR. KEMAL DEMIR',seg:'Long Stay',co:'Salient Arabia',nat:'TUR',pax:2,type:'2BR',rack:1000,chg:200,doa:'15/03',dod:'14/09'},
+];
+
+const COLS=['#ef4444','#3b82f6','#f59e0b','#10b981','#a855f7','#06b6d4','#f97316','#84cc16','#ec4899','#14b8a6','#fbbf24','#60a5fa'];
+
+let CH={};
+let mapMode='pax';
+let mapBuilt=false;
+
+// ─── UPLOAD ──────────────────────────────────────────────────
+const upz=document.getElementById('upzone');
+upz.addEventListener('dragover',e=>{e.preventDefault();upz.classList.add('drag-over');});
+upz.addEventListener('dragleave',()=>upz.classList.remove('drag-over'));
+upz.addEventListener('drop',e=>{e.preventDefault();upz.classList.remove('drag-over');if(e.dataTransfer.files[0])procFile(e.dataTransfer.files[0]);});
+document.getElementById('fi').addEventListener('change',e=>{if(e.target.files[0])procFile(e.target.files[0]);});
+
+function procFile(f){
+  document.getElementById('up').style.display='none';
+  document.getElementById('ld').style.display='flex';
+  const r=new FileReader();
+  r.onload=e=>{
+    try{XLSX.read(e.target.result,{type:'array'});showDash();}
+    catch(err){document.getElementById('ld').style.display='none';document.getElementById('up').style.display='flex';alert('Error: '+err.message);}
+  };
+  r.readAsArrayBuffer(f);
+}
+
+function loadDemo(){showDash();}
+function resetD(){Object.values(CH).forEach(c=>c&&c.destroy());CH={};mapBuilt=false;document.getElementById('dash').style.display='none';document.getElementById('up').style.display='flex';document.getElementById('fi').value='';}
+
+function showDash(){
+  document.getElementById('up').style.display='none';
+  document.getElementById('ld').style.display='none';
+  document.getElementById('dash').style.display='flex';
+  Object.values(CH).forEach(c=>c&&c.destroy());CH={};
+  buildKPIs();buildOcc();buildStayMix();buildCOUT();buildSRC();
+  buildNatList();buildNatBar();
+  buildGuests();buildCompanies();buildRevenue();
+}
+
+function showTab(name,btn){
+  document.querySelectorAll('.tp').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tb').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  btn.classList.add('active');
+  if(name==='wm'&&!mapBuilt){buildWorldMap();mapBuilt=true;}
+}
+
+// ─── KPIs ────────────────────────────────────────────────────
+function buildKPIs(){
+  const gt=OCC.GT;
+  const tp=Object.values(NAT).reduce((s,v)=>s+v.pax,0);
+  document.getElementById('kpis').innerHTML=[
+    {l:'Overall Occupancy',v:(gt.o*100).toFixed(1)+'%',s:`${gt.t} / ${gt.u} units`,c:'var(--acc)'},
+    {l:'Total Pax (Guests)',v:tp,s:'Present in all compounds',c:'var(--bl)'},
+    {l:'Long Stay Units',v:gt.l,s:`${(gt.l/gt.t*100).toFixed(0)}% of occupied`,c:'var(--gr)'},
+    {l:'Short Stay Units',v:gt.s,s:`${(gt.s/gt.t*100).toFixed(0)}% of occupied`,c:'#a855f7'},
+    {l:"Today's Check-Outs",v:COUTS.length,s:'Expected departures',c:'var(--rd)'},
+    {l:"Today's Check-Ins",v:CINS.length,s:'Expected arrivals',c:'var(--gr)'},
+  ].map(k=>`<div class="kpi"><div class="kl">${k.l}</div><div class="kv" style="color:${k.c}">${k.v}</div><div class="ksub">${k.s}</div><div class="ks" style="background:${k.c}"></div></div>`).join('');
+}
+
+function buildOcc(){
+  const clr={'1BR':'#3b82f6','2BR':'#10b981','3BR':'#f59e0b','Studio':'#a855f7','SRC':'#ef4444'};
+  document.getElementById('obbars').innerHTML=['1BR','2BR','3BR','Studio','SRC'].map(u=>{
+    const d=OCC[u];const p=(d.o*100).toFixed(1);
+    return`<div class="or"><div class="ol">${u}</div><div class="ot"><div class="of" style="width:${p}%;background:${clr[u]}"></div></div><div class="op" style="color:${clr[u]}">${p}%</div><div class="oc">${d.t}/${d.u}</div></div>`;
+  }).join('');
+}
+
+function buildStayMix(){
+  const gt=OCC.GT;
+  CH.sm=new Chart(document.getElementById('smix'),{
+    type:'doughnut',
+    data:{labels:['Long Stay','Short Stay'],datasets:[{data:[gt.l,gt.s],backgroundColor:['#3b82f6','#e8a020'],borderWidth:0,hoverOffset:8}]},
+    options:{responsive:true,cutout:'70%',plugins:{legend:{position:'bottom',labels:{color:'#8ba4c0',font:{size:12},padding:14}}}}
+  });
+}
+
+function buildCOUT(){
+  document.getElementById('coctpill').textContent=COUTS.length;
+  document.getElementById('cictpill').textContent=CINS.length;
+  document.getElementById('colist').innerHTML=COUTS.map(c=>`<div class="ai"><div class="ar">${c.unit}</div><div class="ac">${c.co}</div><span class="abg bout">Check-Out</span></div>`).join('');
+  document.getElementById('cilist').innerHTML=CINS.map(c=>`<div class="ai"><div class="ar">${c.unit}</div><div class="ac">${c.co}</div><span class="abg bin">Check-In</span></div>`).join('');
+}
+
+function buildSRC(){
+  const rr=(l,v,c)=>`<div class="rr"><div class="rl">${l}</div><div class="rv" style="color:${c||'var(--tx)'}">${v}</div></div>`;
+  document.getElementById('srcst').innerHTML=rr('Total SRC Units',SRC.total,'var(--mu2)')+rr('Occupied Units',SRC.occ,'var(--gr)')+rr('Occupancy',SRC.pct.toFixed(1)+'%','var(--acc)')+rr('MTD Rooms Sold',SRC.mtdR,'var(--bl)')+rr('MTD Residents',SRC.mtdRes,'var(--bl)');
+  document.getElementById('sakst').innerHTML=rr('Short Stay %',SAK.short+'%','var(--acc)')+rr('Long Stay %',SAK.long+'%','var(--bl)')+rr('Total Occupancy %',SAK.total+'%','var(--gr)')+rr('Bachelor Units',OCC.GT.b,'var(--mu2)')+rr('Family Units',OCC.GT.f,'var(--mu2)');
+}
+
+// ─── WORLD MAP (D3 + TopoJSON) ────────────────────────────────
+function setMode(m,btn){
+  mapMode=m;
+  document.querySelectorAll('.mbtn').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');
+  if(mapBuilt)updateMapColors();
+}
+
+function getVal(iso3){
+  const d=NAT[iso3];
+  if(!d)return 0;
+  return mapMode==='pax'?d.pax:d.rooms;
+}
+
+function getColor(val,max){
+  if(!val)return null;
+  const t=val/max;
+  if(t<0.05)return'#1a4a8a';
+  if(t<0.12)return'#1e5fbb';
+  if(t<0.25)return'#2880d8';
+  if(t<0.45)return'#38a8e8';
+  if(t<0.65)return'#f5b020';
+  if(t<0.85)return'#e86020';
+  return'#e82020';
+}
+
+function buildWorldMap(){
+  const container=document.getElementById('map-container');
+  const W=container.clientWidth||900;
+  const H=Math.round(W*0.5);
+
+  const svg=d3.select('#map-container')
+    .html('')
+    .append('svg')
+    .attr('id','world-svg')
+    .attr('viewBox',`0 0 ${W} ${H}`)
+    .attr('preserveAspectRatio','xMidYMid meet')
+    .style('background','#0a1628');
+
+  // Ocean
+  svg.append('rect').attr('width',W).attr('height',H).attr('fill','#0a1628');
+
+  const projection=d3.geoNaturalEarth1()
+    .scale(W/6.3)
+    .translate([W/2, H/2]);
+
+  const path=d3.geoPath().projection(projection);
+
+  const g=svg.append('g');
+
+  // graticule
+  const grat=d3.geoGraticule()();
+  g.append('path').datum(grat).attr('d',path)
+    .attr('fill','none').attr('stroke','#0d1e30').attr('stroke-width','0.4');
+
+  // Load world topojson
+  const TOPO_URL='https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+
+  fetch(TOPO_URL)
+    .then(r=>r.json())
+    .then(world=>{
+      const countries=topojson.feature(world,world.objects.countries);
+      const maxVal=Math.max(...Object.values(NAT).map(d=>mapMode==='pax'?d.pax:d.rooms));
+
+      // Draw all countries
+      g.selectAll('.country')
+        .data(countries.features)
+        .enter().append('path')
+        .attr('class',d=>{
+          const numId=String(d.id).padStart(3,'0');
+          const iso3=TOPO_NUM_TO_ISO3[numId];
+          return iso3&&NAT[iso3]?'country-land country-has-guests':'country-land';
+        })
+        .attr('d',path)
+        .attr('fill',d=>{
+          const numId=String(d.id).padStart(3,'0');
+          const iso3=TOPO_NUM_TO_ISO3[numId];
+          if(!iso3||!NAT[iso3])return'#1a2e1a';
+          const val=getVal(iso3);
+          return getColor(val,maxVal)||'#1a2e1a';
+        })
+        .attr('stroke','#253d25')
+        .attr('stroke-width','0.4')
+        .attr('data-iso',d=>{
+          const numId=String(d.id).padStart(3,'0');
+          return TOPO_NUM_TO_ISO3[numId]||'';
+        })
+        .on('mousemove',function(event,d){
+          const numId=String(d.id).padStart(3,'0');
+          const iso3=TOPO_NUM_TO_ISO3[numId];
+          if(!iso3||!NAT[iso3])return;
+          const nat=NAT[iso3];
+          const tt=document.getElementById('mtt');
+          tt.style.display='block';
+          document.getElementById('mtt-name').textContent=nat.name;
+          document.getElementById('mtt-pax').textContent=`${nat.pax} Pax`;
+          document.getElementById('mtt-rooms').textContent=`${nat.rooms} Rooms`;
+          let x=event.clientX+14,y=event.clientY-12;
+          if(x+175>window.innerWidth)x=event.clientX-185;
+          tt.style.left=x+'px';tt.style.top=y+'px';
+        })
+        .on('mouseleave',function(){
+          document.getElementById('mtt').style.display='none';
+        });
+
+      // Country borders
+      g.append('path')
+        .datum(topojson.mesh(world,world.objects.countries,(a,b)=>a!==b))
+        .attr('fill','none')
+        .attr('stroke','#2a4a2a')
+        .attr('stroke-width','0.5')
+        .attr('d',path);
+
+      // Labels for guest countries
+      countries.features.forEach(feat=>{
+        const numId=String(feat.id).padStart(3,'0');
+        const iso3=TOPO_NUM_TO_ISO3[numId];
+        if(!iso3||!NAT[iso3])return;
+        const val=getVal(iso3);
+        const centroid=path.centroid(feat);
+        if(!centroid||isNaN(centroid[0])||isNaN(centroid[1]))return;
+
+        // White circle badge
+        g.append('circle')
+          .attr('cx',centroid[0]).attr('cy',centroid[1])
+          .attr('r',Math.max(10,Math.min(22,Math.sqrt(val)*2.8)))
+          .attr('fill',getColor(val,maxVal))
+          .attr('fill-opacity',0.9)
+          .attr('stroke','rgba(0,0,0,0.3)')
+          .attr('stroke-width',0.8)
+          .attr('class','count-circle')
+          .attr('data-iso',iso3);
+
+        g.append('text')
+          .attr('x',centroid[0]).attr('y',centroid[1]+1)
+          .attr('text-anchor','middle')
+          .attr('dominant-baseline','middle')
+          .attr('fill','white')
+          .attr('font-size',Math.max(7,Math.min(11,Math.sqrt(val)*1.8)))
+          .attr('font-weight','700')
+          .attr('font-family','Syne,sans-serif')
+          .attr('pointer-events','none')
+          .attr('class','count-label')
+          .attr('data-iso',iso3)
+          .text(val);
+      });
+
+      // Jubail marker (Saudi Arabia: 26.0°N, 49.7°E)
+      const jubailCoords=projection([49.7,26.0]);
+      if(jubailCoords){
+        // Glow rings
+        [18,12,7].forEach((r,i)=>{
+          g.append('circle')
+            .attr('cx',jubailCoords[0]).attr('cy',jubailCoords[1])
+            .attr('r',r).attr('fill','none')
+            .attr('stroke','#10b981')
+            .attr('stroke-width',i===2?2:0.8)
+            .attr('opacity',i===0?0.15:i===1?0.35:1);
+        });
+        g.append('circle')
+          .attr('cx',jubailCoords[0]).attr('cy',jubailCoords[1])
+          .attr('r',4).attr('fill','#10b981');
+
+        g.append('text')
+          .attr('x',jubailCoords[0]+9).attr('y',jubailCoords[1]-8)
+          .attr('fill','#10b981').attr('font-size',8)
+          .attr('font-family','Syne,sans-serif').attr('font-weight','700')
+          .text('JUBAIL');
+      }
+
+      // Stats
+      document.getElementById('mst-co').textContent=Object.keys(NAT).length;
+      document.getElementById('mst-px').textContent=Object.values(NAT).reduce((s,d)=>s+d.pax,0);
+    })
+    .catch(err=>{
+      document.getElementById('map-container').innerHTML=
+        `<div style="height:300px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;color:var(--mu2)">
+          <div style="font-size:32px">🌍</div>
+          <div style="font-size:13px">Map requires internet connection</div>
+          <div style="font-size:11px;color:var(--mu)">Check network and refresh</div>
+        </div>`;
+    });
+}
+
+function updateMapColors(){
+  const maxVal=Math.max(...Object.values(NAT).map(d=>mapMode==='pax'?d.pax:d.rooms));
+  d3.selectAll('.country-has-guests').attr('fill',function(){
+    const iso3=this.getAttribute('data-iso');
+    if(!iso3||!NAT[iso3])return'#1a2e1a';
+    return getColor(getVal(iso3),maxVal)||'#1a2e1a';
+  });
+  d3.selectAll('.count-circle').attr('fill',function(){
+    const iso3=this.getAttribute('data-iso');
+    if(!iso3||!NAT[iso3])return'#1a4a8a';
+    return getColor(getVal(iso3),maxVal);
+  });
+  d3.selectAll('.count-label').text(function(){
+    const iso3=this.getAttribute('data-iso');
+    if(!iso3||!NAT[iso3])return'';
+    return getVal(iso3);
+  });
+}
+
+// ─── NAT LIST & BAR ─────────────────────────────────────────
+function buildNatList(){
+  const sorted=Object.entries(NAT).sort((a,b)=>b[1].pax-a[1].pax);
+  const maxP=sorted[0][1].pax;
+  document.getElementById('natlist').innerHTML=sorted.map(([iso,d],i)=>`
+    <div class="ni">
+      <div class="nc">${iso}</div>
+      <div class="nn">${d.name}</div>
+      <div class="nbw"><div class="nbf" style="width:${(d.pax/maxP*100).toFixed(0)}%;background:${COLS[i%COLS.length]}"></div></div>
+      <div class="nct" style="color:${COLS[i%COLS.length]}">${d.pax}</div>
+    </div>`).join('');
+}
+
+function buildNatBar(){
+  const sorted=Object.entries(NAT).sort((a,b)=>b[1].pax-a[1].pax);
+  if(CH.nb)CH.nb.destroy();
+  CH.nb=new Chart(document.getElementById('natbar'),{
+    type:'bar',
+    data:{
+      labels:sorted.map(([iso])=>iso),
+      datasets:[{data:sorted.map(([,d])=>d.pax),backgroundColor:sorted.map((_,i)=>COLS[i%COLS.length]),borderRadius:5,borderWidth:0}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${NAT[sorted[c.dataIndex][0]].name}: ${c.raw} pax`}}},
+      scales:{x:{ticks:{color:'#8ba4c0',font:{size:9}},grid:{display:false}},y:{ticks:{color:'#8ba4c0'},grid:{color:'#1c2d44'}}}}
+  });
+}
+
+// ─── GUESTS ──────────────────────────────────────────────────
+let allG=[...GUESTS];
+function buildGuests(){
+  const nats=[...new Set(allG.map(g=>g.nat))].sort();
+  const sel=document.getElementById('fnat');
+  sel.innerHTML='<option value="">All Nationalities</option>';
+  nats.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;sel.appendChild(o);});
+  document.getElementById('gtpill').textContent=allG.length+' guests';
+  renderG(allG);
+}
+const sc={'Long Stay':'sbl','Short Stay':'sbs','TravelAgnt':'sbt'};
+function renderG(gs){
+  document.getElementById('gtbody').innerHTML=gs.map(g=>`<tr>
+    <td style="font-family:Syne,sans-serif;font-weight:700;color:var(--bl)">${g.room}</td>
+    <td style="font-weight:500;font-size:12px">${g.name}</td>
+    <td style="color:var(--mu2);font-size:11px">${g.co}</td>
+    <td><span class="sb ${sc[g.seg]||'sbl'}">${g.seg}</span></td>
+    <td style="color:var(--mu2)">${g.type}</td>
+    <td><span class="ntag">${g.nat}</span></td>
+    <td style="text-align:center">${g.pax}</td>
+    <td style="color:var(--mu2);font-size:11px">${g.doa}</td>
+    <td style="color:var(--mu2);font-size:11px">${g.dod}</td>
+    <td style="font-family:Syne,sans-serif;font-size:12px">${g.rack}</td>
+    <td style="color:var(--gr);font-family:Syne,sans-serif;font-size:12px">${g.chg.toFixed(2)}</td>
+  </tr>`).join('');
+  document.getElementById('glbl').textContent=`Showing ${gs.length} of ${allG.length} guests`;
+}
+function filterG(){
+  const q=document.getElementById('gsearch').value.toLowerCase();
+  const seg=document.getElementById('fseg').value;
+  const type=document.getElementById('ftype').value;
+  const nat=document.getElementById('fnat').value;
+  renderG(allG.filter(g=>{
+    if(seg&&g.seg!==seg)return false;
+    if(type&&g.type!==type)return false;
+    if(nat&&g.nat!==nat)return false;
+    if(q&&!`${g.room} ${g.name} ${g.co} ${g.nat}`.toLowerCase().includes(q))return false;
+    return true;
+  }));
+}
+
+// ─── COMPANIES ───────────────────────────────────────────────
+function buildCompanies(){
+  const corp=COMPANIES.filter(c=>!c.wi);
+  const wlk=COMPANIES.filter(c=>c.wi);
+  document.getElementById('co-ttl').textContent=corp.length;
+  document.getElementById('co-top').textContent=corp[0].name.substring(0,14)+'…';
+  document.getElementById('co-top-s').textContent=corp[0].rooms+' rooms · '+corp[0].pax+' pax';
+  document.getElementById('co-corp').textContent=corp.reduce((s,c)=>s+c.rooms,0);
+  document.getElementById('co-wlk').textContent=wlk.reduce((s,c)=>s+c.rooms,0);
+  const maxR=COMPANIES[0].rooms;
+  document.getElementById('colist2').innerHTML=COMPANIES.map((c,i)=>`
+    <div class="coi">
+      <div class="cork">${i+1}</div>
+      <div class="conm">${c.name}</div>
+      <div class="cobw"><div class="cob" style="width:${(c.rooms/maxR*100).toFixed(0)}%"></div></div>
+      <div class="corm">${c.rooms}</div>
+      <div class="copx">${c.pax}p</div>
+    </div>`).join('');
+  const top12=COMPANIES.slice(0,12);
+  if(CH.co)CH.co.destroy();
+  CH.co=new Chart(document.getElementById('cochart'),{
+    type:'bar',
+    data:{
+      labels:top12.map(c=>c.name.length>15?c.name.substring(0,15)+'…':c.name),
+      datasets:[
+        {label:'Rooms',data:top12.map(c=>c.rooms),backgroundColor:'#3b82f6',borderRadius:4,borderWidth:0},
+        {label:'Pax',data:top12.map(c=>c.pax),backgroundColor:'#e8a020',borderRadius:4,borderWidth:0}
+      ]
+    },
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{color:'#8ba4c0',font:{size:11},padding:8}}},
+      scales:{x:{ticks:{color:'#8ba4c0',font:{size:10}},grid:{color:'#1c2d44'}},y:{ticks:{color:'#8ba4c0',font:{size:9}},grid:{display:false}}}}
+  });
+  document.getElementById('cochart').style.maxHeight='440px';
+}
+
+// ─── REVENUE ─────────────────────────────────────────────────
+function buildRevenue(){
+  const rack=COMPANIES.reduce((s,c)=>s+c.rack,0);
+  const chg=COMPANIES.reduce((s,c)=>s+c.charged,0);
+  const occ=OCC.GT.t,avail=OCC.GT.u;
+  const avg=chg/occ,revpar=chg/avail,disc=rack-chg;
+  function f(n){if(n>=1000000)return'SAR '+(n/1000000).toFixed(2)+'M';if(n>=1000)return'SAR '+(n/1000).toFixed(1)+'K';return'SAR '+n.toFixed(0);}
+  document.getElementById('r-rack').textContent=f(rack);
+  document.getElementById('r-chg').textContent=f(chg);
+  document.getElementById('r-disc').textContent=f(disc);
+  document.getElementById('r-avg').textContent='SAR '+avg.toFixed(0);
+  document.getElementById('r-revpar').textContent='SAR '+revpar.toFixed(0);
+  document.getElementById('r-pct').textContent=(chg/rack*100).toFixed(1)+'%';
+
+  const uts=['1BR','2BR','3BR','Studio','SRC'];
+  const avgChg={'1BR':175,'2BR':225,'3BR':223,'Studio':175,'SRC':60};
+  if(CH.ru)CH.ru.destroy();
+  CH.ru=new Chart(document.getElementById('ruchart'),{
+    type:'bar',
+    data:{
+      labels:uts,
+      datasets:[
+        {label:'Rack SAR',data:uts.map(u=>OCC[u].t*(u==='SRC'?600:u==='2BR'?1000:u==='3BR'?1200:800)),backgroundColor:'rgba(59,130,246,0.3)',borderColor:'#3b82f6',borderWidth:1.5,borderRadius:5},
+        {label:'Charged SAR',data:uts.map(u=>OCC[u].t*avgChg[u]),backgroundColor:'#e8a020',borderRadius:5,borderWidth:0}
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{position:'bottom',labels:{color:'#8ba4c0',font:{size:11},padding:8}}},
+      scales:{x:{ticks:{color:'#8ba4c0'},grid:{display:false}},y:{ticks:{color:'#8ba4c0',callback:v=>'SAR '+(v/1000).toFixed(0)+'k'},grid:{color:'#1c2d44'}}}}
+  });
+
+  const topco=[...COMPANIES].sort((a,b)=>b.charged-a.charged).slice(0,10);
+  if(CH.rco)CH.rco.destroy();
+  CH.rco=new Chart(document.getElementById('rcochart'),{
+    type:'bar',
+    data:{
+      labels:topco.map(c=>c.name.length>14?c.name.substring(0,14)+'…':c.name),
+      datasets:[{data:topco.map(c=>c.charged),backgroundColor:COLS,borderRadius:5,borderWidth:0}]
+    },
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` SAR ${c.raw.toLocaleString()}`}}},
+      scales:{x:{ticks:{color:'#8ba4c0',callback:v=>'SAR '+(v/1000).toFixed(1)+'k'},grid:{color:'#1c2d44'}},y:{ticks:{color:'#8ba4c0',font:{size:9}},grid:{display:false}}}}
+  });
+}
+</script>
+</body>
+</html>
